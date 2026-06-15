@@ -48,6 +48,11 @@ mysql = ["pymysql>=1.1", "cryptography>=43"]
 # S3 data-source connector + object storage for artifacts.
 s3 = ["boto3>=1.35"]
 
+# Redis-backed Job queue (Phase 1 distributed runs + worker). Default runs
+# backend is in-process; this extra is only needed when PYCARET_RUNS_BACKEND=redis
+# (see runs/queue_redis.py).
+redis = ["redis>=5"]
+
 # Notebook-artifact rendering (HTML preview of Run notebooks).
 notebook = ["nbformat>=5.10", "nbconvert>=7.16", "jupyter-client>=8.6"]
 
