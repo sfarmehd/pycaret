@@ -34,9 +34,16 @@ COPY packages/engine/pycaret/__init__.py ./packages/engine/pycaret/__init__.py
 COPY services/api/pyproject.toml ./services/api/pyproject.toml
 COPY services/api/pycaret_server/__init__.py ./services/api/pycaret_server/__init__.py
 
-# Install only the runtime deps into a system Python (no venv inside container).
+# Install the runtime deps into a system Python (no venv inside container).
+# The prod compose drives the API in Postgres + Redis + MinIO mode, so the
+# image must carry the matching drivers: psycopg (postgres), redis-py (redis),
+# boto3 (s3). Without these the container crash-loops at import time on the
+# backend the compose env selects.
 RUN uv sync \
     --package pycaret-server \
+    --extra postgres \
+    --extra redis \
+    --extra s3 \
     --no-dev \
     --frozen \
     --no-install-project

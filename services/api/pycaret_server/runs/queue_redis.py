@@ -40,9 +40,7 @@ def enqueue_job(job_id: str, *, queue: str = "default", redis_url: str) -> None:
     client.lpush(_queue_key(queue), job_id)
 
 
-def dequeue_job(
-    queues: list[str], *, redis_url: str, timeout: float = 5.0
-) -> str | None:
+def dequeue_job(queues: list[str], *, redis_url: str, timeout: float = 5.0) -> str | None:
     """BRPOP across ``queues``; return the job id or None on timeout.
 
     Order matters: when multiple queues have work, the first one in the
@@ -50,9 +48,18 @@ def dequeue_job(
     lists ``[gpu, default]`` and only steals from default when its own
     queue is empty.
     """
+    import redis  # late import keeps ``redis`` optional
+
     client = _client(redis_url)
     keys = [_queue_key(q) for q in queues]
-    res = client.brpop(keys, timeout=timeout)  # type: ignore[arg-type]
+    try:
+        res = client.brpop(keys, timeout=timeout)  # type: ignore[arg-type]
+    except redis.exceptions.TimeoutError:
+        # redis-py 8.x raises a socket TimeoutError when a blocking BRPOP hits
+        # its timeout, instead of returning nil like earlier versions. Treat it
+        # as an idle tick (empty queue) so the worker's poll loop sleeps cleanly
+        # rather than hot-spinning on a caught exception every poll_interval.
+        return None
     if res is None:
         return None
     _key, job_id = res

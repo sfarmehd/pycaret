@@ -16,6 +16,10 @@ COPY apps/web/package.json apps/web/package-lock.json* ./
 RUN npm ci --include=dev 2>/dev/null || npm install
 # Now the source.
 COPY apps/web/ .
+# Bump Node's heap: the production bundle inlines plotly.js + emits sourcemaps,
+# which overruns the default ~2 GB old-space and aborts with "heap out of
+# memory". 4 GB gives the rendering/sourcemap pass enough headroom.
+ENV NODE_OPTIONS=--max-old-space-size=4096
 RUN npm run build
 
 # ───────────────────────────────────────── runtime stage

@@ -81,6 +81,24 @@ services:
         exit 0
       "
 
+  # One-shot schema migration. Unlike SQLite, Postgres isn't auto-migrated on
+  # boot (dev_auto_migrate only fires for sqlite URLs), so the api/worker would
+  # crash-loop on an empty DB. This runs `alembic upgrade head` once and exits;
+  # api + worker gate on its successful completion.
+  migrate:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.api
+    image: pycaret-api:dev
+    container_name: pycaret-migrate
+    command: ["pycaret-server", "migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PYCARET_DATABASE_URL: postgresql+psycopg://${PYCARET_PG_USER:-pycaret}:${PYCARET_PG_PASSWORD:-pycaret-dev-only}@postgres:5432/${PYCARET_PG_DB:-pycaret}
+    restart: "no"
+
   api:
     build:
       context: ../..
@@ -94,6 +112,8 @@ services:
         condition: service_healthy
       minio:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     ports:
       - "8020:8020"
     environment:
@@ -129,6 +149,8 @@ services:
         condition: service_healthy
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     environment:
       # Worker uses the same connection strings the API does.
       PYCARET_DATABASE_URL: postgresql+psycopg://${PYCARET_PG_USER:-pycaret}:${PYCARET_PG_PASSWORD:-pycaret-dev-only}@postgres:5432/${PYCARET_PG_DB:-pycaret}
